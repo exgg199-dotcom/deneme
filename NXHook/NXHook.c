@@ -1,5 +1,7 @@
 #include <stdio.h>
 #include <string.h>
+#include <stdarg.h>
+#include <sys/types.h>
 #include <fcntl.h>
 #include <unistd.h>
 #include <CoreFoundation/CoreFoundation.h>
@@ -41,6 +43,15 @@ static FILE *nx_fopen(const char *path, const char *mode) {
 }
 
 static int nx_open(const char *path, int flags, ...) {
+    // Forward the variadic mode argument whenever O_CREAT is set, otherwise
+    // file-creating opens across the whole process get a garbage mode.
+    if (flags & O_CREAT) {
+        va_list ap;
+        va_start(ap, flags);
+        mode_t mode = (mode_t)va_arg(ap, int);
+        va_end(ap);
+        return open(path, flags, mode);
+    }
     if ((flags & O_ACCMODE) == O_RDONLY) {
         return open(redirect_read(path), flags);
     }
